@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucky Spin Wheel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: white;
+    }
+    .container {
+      text-align: center;
+      max-width: 500px;
+      width: 100%;
+    }
+    h1 {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    .wheel-type {
+      display: inline-block;
+      padding: 8px 20px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      margin-bottom: 30px;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+    }
+    .boys { background: #3B82F6; }
+    .girls { background: #EC4899; }
+    .result {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      margin: 20px 0;
+      padding: 15px 30px;
+      border-radius: 20px;
+      animation: pulse 2s infinite;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+      background: rgba(255,255,255,0.2);
+      backdrop-filter: blur(10px);
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .wheel-container {
+      position: relative;
+      display: inline-block;
+      margin: 20px 0;
+    }
+    canvas {
+      display: block;
+      border-radius: 50%;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    .spin-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 4px solid rgba(255,255,255,0.8);
+      background: #F59E0B;
+      color: white;
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 8px 20px rgba(245, 158, 11, 0.4);
+    }
+    .spin-btn:hover:not(:disabled) {
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+    .spin-btn:disabled {
+      background: rgba(120,120,120,0.5);
+      cursor: not-allowed;
+    }
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-top: 3px solid white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .next-btn {
+      padding: 15px 40px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+      font-family: 'Montserrat', sans-serif;
+      margin-top: 20px;
+    }
+    .next-boys { background: #EC4899; color: white; }
+    .next-girls { background: #3B82F6; color: white; }
+    .next-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+    }
+    .round-info {
+      font-size: 1.1rem;
+      margin-bottom: 10px;
+      opacity: 0.9;
+    }
+    @media (max-width: 480px) {
+      .spin-btn { width: 70px; height: 70px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Lucky Wheel</h1>
+
+    <div class="wheel-type boys" id="wheelType">Boys Wheel</div>
+    
+    <div class="result" id="result" style="display: none;">
+<span id="selectedName"></span>
+    </div>
+    
+    <div class="wheel-container">
+      <canvas id="wheelCanvas" width="480" height="480"></canvas>
+      <button class="spin-btn" id="spinBtn">SPIN</button>
+    </div>
+    
+    <button class="next-btn" id="nextBtn" style="display: none;">NEXT →</button>
+  </div>
+
+  <script>
+    // Data from gameData.ts
+    const BOYS = [
+      "Thế Bình", "Uy Cảnh", "Thanh Chương", "Hải Đăng",
+      "Quốc Huy", "Gia Huy", "Bảo Khang", "Duy Khánh",
+      "Anh Khoa", "Minh Khôi", "Trung Kiên", "Văn Nam",
+      "Thành Nam", "Chí Thanh", "Trung Thiện", "Anh Tuấn",
+      "Thiên Vũ", "Minh Quân"
+    ];
+    
+    const GIRLS = [
+      "Nguyệt Anh", "Ngọc Châu", "Khả Ái", "Thiên Di",
+      "Hương Giang", "Thanh Hằng", "Mỹ Huyền", "Ngân Khánh",
+      "Trà My", "Thùy Ngân", "Phương Ngân", "Bảo Ngọc",
+      "Bảo Nhi", "Huỳnh Nhi", "Như Quỳnh", "Phương Thảo",
+      "Bảo Thi", "Thanh Thư", "Ánh Thư", "Thanh Trà",
+      "Ánh Vi", "Phương Uyên", "Mai Trân", "Dương Trân",
+      "Minh Phương", "Tố Trâm", "Đông Trúc", "Hà My",
+      "Hồng Nhung"
+    ];
+    
+    const SPIN_SEQUENCE = [
+      "Minh Khôi", "Ánh Vi", "Uy Cảnh", "Hương Giang", "Văn Nam", "Ngân Khánh",
+      "Hải Đăng", "Mỹ Huyền", "Thế Bình", "Hồng Nhung", "Quốc Huy", "Bảo Thi",
+      "Trung Thiện", "Tố Trâm", "Trung Kiên", "Thanh Thư", "Duy Khánh", "Phương Uyên",
+      "Gia Huy", "Trà My", "Chí Thanh", "Đông Trúc", "Minh Quân", "Dương Trân",
+      "Anh Khoa", "Ngọc Châu", "Thanh Chương", "Khả Ái", "Bảo Khang", "Phương Thảo",
+      "Thiên Vũ", "Thiên Di", "Anh Tuấn", "Ánh Thư", "Thành Nam", "Thùy Ngân"
+    ];
+
+    // State
+    let spinIndex = 0;
+// let round = 1; // Removed
+    let wheelType = 'boys'; // 'boys' or 'girls'
+    let phase = 'ready'; // 'ready' or 'result'
+    let targetName = '';
+    let currentRotation = 0;
+    let spinning = false;
+    let animationId = 0;
+
+    const canvas = document.getElementById('wheelCanvas');
+    const ctx = canvas.getContext('2d');
+    const spinBtn = document.getElementById('spinBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const resultEl = document.getElementById('result');
+    const selectedNameEl = document.getElementById('selectedName');
+    const wheelTypeEl = document.getElementById('wheelType');
+    const roundInfoEl = document.getElementById('roundInfo');
+
+    // Resize canvas
+    function resizeCanvas() {
+      const size = Math.min(480, window.innerWidth - 40);
+      canvas.width = size;
+      canvas.height = size;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // Colors
+    const boyColors = ["#3B82F6", "#60A5FA", "#1D4ED8", "#93C5FD", "#1E40AF", "#BFDBFE"];
+    const girlColors = ["#EC4899", "#F472B6", "#BE185D", "#F9A8D4", "#DB2777", "#FCE7F3"];
+
+    function getNames() {
+      return wheelType === 'boys' ? BOYS : GIRLS;
+    }
+
+    function updateTarget() {
+      if (spinIndex < SPIN_SEQUENCE.length) {
+        targetName = SPIN_SEQUENCE[spinIndex];
+      } else {
+        const names = getNames();
+        targetName = names[Math.floor(Math.random() * names.length)];
+      }
+    }
+
+    function drawWheel(rotation) {
+      const size = canvas.width;
+      const center = size / 2;
+      const radius = center - 12;
+      const names = getNames();
+      const segmentAngle = (2 * Math.PI) / names.length;
+      const colors = wheelType === 'boys' ? boyColors : girlColors;
+
+      ctx.clearRect(0, 0, size, size);
+
+      // Shadow
+      ctx.beginPath();
+      ctx.arc(center, center + 4, radius, 0, 2 * Math.PI);
+      ctx.fillStyle = "rgba(0,0,0,0.1)";
+      ctx.fill();
+
+      // Segments
+      names.forEach((name, i) => {
+        const startAngle = rotation + i * segmentAngle;
+        const endAngle = startAngle + segmentAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(center, center);
+        ctx.arc(center, center, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255,255,255,0.3)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Text
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(startAngle + segmentAngle / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "white";
+        ctx.font = `bold ${Math.max(12, Math.min(16, 400 / names.length))}px Montserrat, sans-serif`;
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
+        ctx.shadowBlur = 3;
+        ctx.fillText(name, radius - 25, 5);
+        ctx.restore();
+      });
+
+      // Center circle
+      ctx.beginPath();
+      ctx.arc(center, center, 48, 0, 2 * Math.PI);
+      ctx.fillStyle = "white";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.1)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Rim
+      ctx.beginPath();
+      ctx.arc(center, center, radius, 0, 2 * Math.PI);
+      ctx.strokeStyle = wheelType === 'boys' ? '#2563EB' : '#DB2777';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // Pointer triangle
+      const pointerSize = 22;
+      ctx.beginPath();
+      ctx.moveTo(center, 8);
+      ctx.lineTo(center - pointerSize / 2, pointerSize + 10);
+      ctx.lineTo(center + pointerSize / 2, pointerSize + 10);
+      ctx.closePath();
+      ctx.fillStyle = "#F59E0B";
+      ctx.fill();
+      ctx.strokeStyle = "#D97706";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function spin() {
+      if (spinning) return;
+      spinning = true;
+      spinBtn.innerHTML = '<div class="spinner"></div>';
+      spinBtn.disabled = true;
+
+      const names = getNames();
+      const targetIndex = names.indexOf(targetName);
+      const segmentAngleDeg = 360 / names.length;
+const segCenterDeg = -90 - targetIndex * segmentAngleDeg - segmentAngleDeg / 2;
+      const desiredFinalModDeg = ((segCenterDeg % 360) + 360) % 360;
+
+const fullSpins = 5;
+      const currentRotDeg = (currentRotation * 180 / Math.PI) % 360;
+      const currentModDeg = currentRotDeg < 0 ? currentRotDeg + 360 : currentRotDeg;
+let extraDeg = desiredFinalModDeg - currentModDeg;
+    if (extraDeg < 0) extraDeg += 360;
+    extraDeg = Math.max(180, extraDeg); // Ensure minimum spin
+      const finalRotationDeg = currentRotDeg + fullSpins * 360 + extraDeg;
+      const finalRotationRad = finalRotationDeg * Math.PI / 180;
+
+      const startTime = performance.now();
+const duration = 4500;
+      const startRot = currentRotation;
+      const delta = finalRotationRad - startRot;
+
+      function animate(time) {
+        const elapsed = time - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        currentRotation = startRot + delta * eased;
+
+        drawWheel(currentRotation);
+
+        if (progress < 1) {
+          animationId = requestAnimationFrame(animate);
+        } else {
+          spinning = false;
+          spinBtn.innerHTML = 'SPIN';
+          spinBtn.disabled = false;
+          
+          // Confetti
+          confetti({
+            particleCount: 150,
+            spread: 70,
+            origin: { y: 0.6 },
+            colors: wheelType === 'boys' 
+              ? ["#3B82F6", "#60A5FA", "#F59E0B", "#ffffff"]
+              : ["#EC4899", "#F472B6", "#F59E0B", "#ffffff"]
+          });
+
+          phase = 'result';
+// Compute landed name from final rotation
+        const rotationDeg = (currentRotation * 180 / Math.PI) % 360;
+        const normalizedRotationDeg = rotationDeg < 0 ? rotationDeg + 360 : rotationDeg;
+        const pointerAngleDeg = -90;
+        const relativeDeg = (pointerAngleDeg - normalizedRotationDeg + 360) % 360;
+        const names = getNames();
+        const segmentAngleDeg = 360 / names.length;
+const landedIndex = Math.floor((relativeDeg + 1e-6) / segmentAngleDeg) % names.length;
+        const landedName = names[landedIndex];
+        selectedNameEl.textContent = landedName;
+          resultEl.style.display = 'block';
+          nextBtn.style.display = 'block';
+          updateUI();
+        }
+      }
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function nextWheel() {
+      spinIndex++;
+      if (wheelType === 'boys') {
+        wheelType = 'girls';
+      } else {
+        wheelType = 'boys';
+// round++; // Removed
+      }
+      phase = 'ready';
+      resultEl.style.display = 'none';
+      nextBtn.style.display = 'none';
+      spinBtn.disabled = false;
+      updateTarget();
+      updateUI();
+      drawWheel(currentRotation);
+    }
+
+    function updateUI() {
+      wheelTypeEl.textContent = wheelType === 'boys' ? 'Boys Wheel' : 'Girls Wheel';
+      wheelTypeEl.className = `wheel-type ${wheelType}`;
+// roundInfoEl.textContent = `Round ${round}`; // Removed
+      nextBtn.className = `next-btn next-${wheelType === 'boys' ? 'girls' : 'boys'}`;
+      nextBtn.onclick = nextWheel;
+    }
+
+    // Event listeners
+    spinBtn.onclick = spin;
+    nextBtn.onclick = nextWheel;
+
+    // Initial setup
+    updateTarget();
+    updateUI();
+    drawWheel(currentRotation);
+
+    // Cleanup
+    window.addEventListener('beforeunload', () => {
+      if (animationId) cancelAnimationFrame(animationId);
+    });
+  </script>
+</body>
+</html>
+
